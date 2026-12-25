@@ -128,7 +128,6 @@ and grounding/overclaim checking — none of which a prose linter does. See the 
 | signed, lineage-tracked derivations | [`anchored-chain`](https://github.com/bounded-systems/anchored-chain) |
 | typed symbol catalog + per-type assertions | [`brand/content`](https://github.com/bounded-systems/brand) |
 | one typed verb → CLI / MCP / Anthropic surfaces | [`verbspec`](https://github.com/bounded-systems/verbspec) — author a verb once, project everywhere |
-| budget awareness | [`prx`](https://github.com/bounded-systems/prx) |
 
 The local `.cache/` (SHA-256 keyed) is already a valid CAS; the `cas` package +
 `anchored-chain` lineage drop in behind the same get/put on the miss path.
@@ -147,7 +146,7 @@ Same `get/put/has` port, three backings:
   home for the socket "door"; the CAS blobs/refs/lineage live under `<room>/cas`.
 
 ## Status
-v0.5.1 — runnable. Deterministic + caching + grounding verified; the Anthropic path is
+v0.7.0 — runnable. Deterministic + caching + grounding verified; the Anthropic path is
 implemented (live-verify with a key). `audit`/`extract` are authored once as
 [`verbspec`](https://github.com/bounded-systems/verbspec) `VerbSpec`s and projected to CLI
 + MCP (the `string-audit-mcp` bin); the `report` tool is the same projection (#18, #19).
