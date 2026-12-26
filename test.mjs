@@ -1,6 +1,9 @@
 // Deterministic tests — no network, no key. Verifies the Anthropic path's request
 // shape + response parsing (the live call itself is a keyed run, not tested here).
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { buildRequest, parseResponse } from "./anthropic.mjs";
 import { aiIsms, overclaims, spellCheck, proofread, readability, registryDrift, vocabFromToolset, verbVariety, phraseReuse } from "./prose.mjs";
 import { valeLint, valeEnabled } from "./vale.mjs";
@@ -160,6 +163,14 @@ assert.equal(Object.keys(ex.tokens).length, ex.surface, "one token per surface s
 assert.ok(Object.values(ex.tokens).every((t) => t["$value"] && t["$type"] && t["$description"]), "tokens are DTCG { $value, $type, $description }");
 assert.ok(Object.keys(ex.tokens).some((k) => k.startsWith("surface.")), "uncovered strings get a proposed surface.* key");
 assert.ok("tagline" in ex.tokens, "a covered string reuses its catalog symbol (tagline), not a proposed key");
+// two strings sharing their first four slug words must both survive --emit
+const slugDir = mkdtempSync(join(tmpdir(), "string-audit-slug-"));
+writeFileSync(join(slugDir, "page.html"), "<p>Bounded authority for AI agents in production</p><p>Bounded authority for AI agents at the edge</p>");
+writeFileSync(join(slugDir, "catalog.json"), "{}");
+const exSlug = await extractVerb.run({ file: join(slugDir, "page.html"), catalog: join(slugDir, "catalog.json") });
+rmSync(slugDir, { recursive: true, force: true });
+assert.equal(Object.keys(exSlug.tokens).length, 2, "colliding slugs get distinct keys, neither string is dropped");
+assert.equal(new Set(exSlug.uncovered.map((u) => u.symbol)).size, 2, "the proposed symbols match the emitted keys");
 
 // scan: lift hardcoded static strings from source → Zod-typed keepers (shared types.mjs)
 const sc = await scanVerb.run({ dir: "." });
