@@ -30,10 +30,12 @@ jobs:
         run: npm ci --omit=optional
       - name: Test — anthropic path (request shape + parsing)
         run: node test.mjs
+      - name: Test — the cache-invariant grep patterns below match only a zero-miss line
+        run: node ci-grep.test.mjs
       - name: Audit (deterministic — spell + grammar + grounding)
         run: node audit.mjs
       - name: Cache invariant (second run = 0 API calls)
-        run: node audit.mjs | grep -q "0 miss"
+        run: node audit.mjs | grep -qF "· 0 miss" # the "· " keeps "10 miss" from matching
       - name: Extract + coverage
         run: node extract.mjs samples/page.html
       - name: Extract --emit — DTCG catalog round-trips into audit
@@ -76,5 +78,5 @@ jobs:
           for i in $(seq 1 50); do [ -S .room/store.sock ] && break; sleep 0.1; done
           test -S .room/store.sock                       # the door is mounted in the room
           STORE=socket node audit.mjs                    # cold — populate via the socket
-          STORE=socket node audit.mjs | grep -q "0 miss" # warm — 0 calls, served from the room
+          STORE=socket node audit.mjs | grep -qF "· 0 miss" # warm — 0 calls, served from the room
           kill "$DPID"
