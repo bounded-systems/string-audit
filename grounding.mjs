@@ -16,7 +16,10 @@
 // passed the honesty gate backed by nothing. Under a namespaced source a claim from repo
 // X is groundable only by X's own declared terms.
 
-export const STAT_RE = /\b\d[\d,. ]*\s*(%|stars?|customers?|reviews?|bpm|days?|x)\b/i;
+// (?!\w), not \b, at the end: "%" is not a word character, so a trailing \b after it
+// needs a letter next and a percent ("50% today", "50%.") never matched.
+// No space inside the number itself, so in "2019, 30 days" the stat found is "30 days".
+export const STAT_RE = /\b\d[\d,.]*\s*(%|stars?|customers?|reviews?|bpm|days?|x)(?!\w)/i;
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -69,3 +72,20 @@ export function termsFor(symbol, grounding) {
 
 export const groundedBy = (value, terms = []) => terms.filter((t) => matchesTerm(value, t));
 export const isGrounded = (value, terms = []) => terms.some((t) => matchesTerm(value, t));
+
+/**
+ * The first stat in `value` whose number is not itself grounded, or null. A claim that
+ * names a grounded word must not carry a made-up number along with it: every stat needs
+ * a term that matches the claim AND contains that stat's number as a whole number: not
+ * part of a longer one ("4" is not in "14 reviews", "10,000" is not in "110,000").
+ */
+export function ungroundedStat(value, terms = []) {
+  for (const m of String(value).matchAll(new RegExp(STAT_RE.source, "gi"))) {
+    // STAT_RE's number class also takes a comma or full stop that follows the number.
+    const num = m[0].slice(0, m[0].length - m[1].length).trim().replace(/[,.]+$/, "");
+    const whole = new RegExp(`(?<!\\d[,.]?)${escapeRe(num)}(?![,.]?\\d)`);
+    const backed = terms.some((t) => matchesTerm(value, t) && whole.test(String(t)));
+    if (!backed) return m[0].trim();
+  }
+  return null;
+}
