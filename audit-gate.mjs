@@ -24,7 +24,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { aiIsms, overclaims, proofread, readability, verbVariety, phraseReuse } from "./prose.mjs";
 import { loadCatalog } from "./catalog.mjs";
-import { STAT_RE, isGrounded, isNamespaced, repoFor, termsFor } from "./grounding.mjs";
+import { isGrounded, isNamespaced, repoFor, termsFor, ungroundedStat } from "./grounding.mjs";
 
 const strict = process.argv.includes("--strict");
 
@@ -64,7 +64,9 @@ const isAttested = (symbol, msg) => {
 // ATTESTED entries, so the "grounding:" prefix is load-bearing.
 function groundingFindings(symbol, value) {
   const terms = termsFor(symbol, GROUNDING);
-  if (isGrounded(value, terms)) return [];
+  // A grounded word never vouches for a stat's number: every stat (STAT_RE) must itself be grounded.
+  const stat = ungroundedStat(value, terms);
+  if (!stat && isGrounded(value, terms)) return [];
 
   // Under a namespaced source, "this repo declared no grounding at all" and "this repo's
   // terms don't back this claim" are very different maintainer problems — say which.
@@ -77,9 +79,8 @@ function groundingFindings(symbol, value) {
         ? ` — ${repo} declares an empty grounding set`
         : ` — not in ${repo}'s grounding`;
 
-  const stat = value.match(STAT_RE);
   return stat
-    ? [{ level: "error", msg: `grounding: UNGROUNDED stat "${stat[0].trim()}" — not in grounding source${scope}` }]
+    ? [{ level: "error", msg: `grounding: UNGROUNDED stat "${stat}" — not in grounding source${scope}` }]
     : [{ level: "error", msg: `grounding: claim asserts nothing grounded — verify against source${scope}` }];
 }
 
