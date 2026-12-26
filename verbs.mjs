@@ -209,8 +209,20 @@ export const extractVerb = defineVerb({
     const catVals = new Map(Object.entries(catalog).map(([sym, { value }]) => [normHtml(value).toLowerCase(), sym]));
     const surfaceVals = new Set(surface.map((f) => f.value.toLowerCase()));
     const coveredArr = surface.filter((f) => catVals.has(f.value.toLowerCase()));
+    // The slug keeps only four words, so two strings can propose one key; suffix -2, -3 …
+    // so `--emit` never lets a later string overwrite an earlier one.
+    const taken = new Set(catVals.values());
+    const proposed = new Map();
+    for (const f of surface) {
+      if (catVals.has(f.value.toLowerCase())) continue;
+      const base = `surface.${f.where}.${slug(f.value)}`;
+      let key = base;
+      for (let n = 2; taken.has(key); n++) key = `${base}-${n}`;
+      taken.add(key);
+      proposed.set(f, key);
+    }
     const uncovered = surface.filter((f) => !catVals.has(f.value.toLowerCase()))
-      .map((f) => ({ value: f.value, type: f.type, where: f.where, symbol: `surface.${f.where}.${slug(f.value)}` }));
+      .map((f) => ({ value: f.value, type: f.type, where: f.where, symbol: /** @type {string} */ (proposed.get(f)) }));
     const unused = Object.entries(catalog).filter(([, { value }]) => !surfaceVals.has(normHtml(value).toLowerCase())).map(([s]) => s);
 
     // every surface string → a DTCG token (covered reuse their catalog symbol; uncovered
@@ -218,7 +230,7 @@ export const extractVerb = defineVerb({
     /** @type {Record<string, { "$value": string, "$type": string, "$description": string }>} */
     const tokens = {};
     for (const f of surface) {
-      const key = catVals.get(f.value.toLowerCase()) ?? `surface.${f.where}.${slug(f.value)}`;
+      const key = catVals.get(f.value.toLowerCase()) ?? /** @type {string} */ (proposed.get(f));
       tokens[key] = { "$value": f.value, "$type": f.type, "$description": `extracted from ${basename(input.file)} (<${f.where}>)` };
     }
 
