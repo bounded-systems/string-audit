@@ -6,8 +6,8 @@ import { aiIsms, overclaims, spellCheck, proofread, readability, registryDrift, 
 import { valeLint, valeEnabled } from "./vale.mjs";
 import { textlintEnabled, textlintLint } from "./textlint.mjs";
 import { auditVerb, extractVerb, scanVerb, conceptDriftVerb, registry } from "./verbs.mjs";
-import { typeFindings, claimFindings } from "./types.mjs";
-import { matchesTerm, isNamespaced, repoFor, termsFor, isGrounded, groundedBy } from "./grounding.mjs";
+import { typeFindings, claimFindings, inferType } from "./types.mjs";
+import { matchesTerm, isNamespaced, repoFor, termsFor, isGrounded, groundedBy, ungroundedStat } from "./grounding.mjs";
 import { toMcpToolset, toMcpTool, parseArgs } from "@bounded-systems/verbspec";
 
 // request shape
@@ -173,6 +173,27 @@ assert.ok(typeFindings("headline", "x".repeat(80)).includes("too long for a head
 assert.ok(typeFindings("cta", "Learn more about everything here").includes("doesn't open with an action verb"), "a non-action-verb cta fails its contract");
 assert.equal(claimFindings("Rated 4.8 stars by 12,000 customers.", []).length, 1, "an ungrounded stat is flagged");
 assert.equal(claimFindings("Rated 4.8 stars.", ["4.8 stars"]).length, 0, "a grounded stat passes");
+assert.deepEqual(claimFindings("Trusted by 10,000 customers running agents", ["agents"]),
+  ['UNGROUNDED stat "10,000 customers" — not in the grounding source; flag, never ship/rewrite as fact'],
+  "a made-up number is flagged even when the claim also names a grounded word");
+assert.equal(ungroundedStat("Rated 4.8 stars by 12,000 customers.", ["4.8 stars"]), "12,000 customers",
+  "every stat in a claim must be grounded, not only the first");
+assert.equal(ungroundedStat("4 stars from 14 reviews", ["14 reviews"]), "4 stars",
+  "a number is not grounded by a longer number that contains it (4 in 14)");
+assert.equal(ungroundedStat("10,000 customers and 110,000 reviews", ["110,000 reviews"]), "10,000 customers",
+  "a number is not grounded by a longer number that contains it (10,000 in 110,000)");
+assert.match(claimFindings("Cuts cost by 50% today", [])[0] ?? "", /^UNGROUNDED stat "50%"/, "a percent is read as a stat");
+assert.equal(inferType("We are 100% sure"), "claim", "\"100%\" types a string as a claim");
+assert.equal(ungroundedStat("Since 2019, 30 days free", ["30 days"]), null,
+  "an unrelated number right before a grounded stat (a year before a count) is not read as part of it");
+assert.equal(claimFindings("Since 2019, 30 days free", ["30 days"]).length, 0,
+  "a claim grounded by its own stat passes even with an unrelated number earlier in the sentence");
+assert.equal(ungroundedStat("We serve 2,000, customers happily", ["2,000"]), null,
+  "a comma after the number is not read as part of it");
+assert.equal(ungroundedStat("We serve 2,000. Customers are happy", ["2,000"]), null,
+  "a full stop after the number is not read as part of it");
+assert.equal(ungroundedStat("We serve 2,000, customers happily", ["12,000"]), "2,000, customers",
+  "a number followed by a comma still needs its own grounding");
 
 // ── grounding.mjs: namespacing + word-boundary matching (content-catalog#14) ────
 // The hole: one flat org-wide union meant any repo's vocabulary grounded every repo's
