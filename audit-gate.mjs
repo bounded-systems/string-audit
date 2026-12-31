@@ -137,7 +137,7 @@ console.log(`\n  ${totalErrors} error(s)${attestedNote}`);
 console.log(`  tiers: ✗ error · ⚠ warn · · suggestion\n`);
 
 if (strict && symCount === 0) {
-  console.error(`  ✗ gate failed — no symbols in ${catalogPath}; symbols must be top-level keys with a "value" or "$value"\n`);
+  console.error(`  ✗ gate failed — no symbols in ${catalogPath}; a symbol is a key with a "value" or "$value"\n`);
   process.exit(1);
 }
 
