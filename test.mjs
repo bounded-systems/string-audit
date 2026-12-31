@@ -6,7 +6,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildRequest, parseResponse } from "./anthropic.mjs";
-import { aiIsms, overclaims, spellCheck, proofread, readability, registryDrift, vocabFromToolset, verbVariety, phraseReuse } from "./prose.mjs";
+import { loadCatalog } from "./catalog.mjs";
+import { aiIsms,overclaims, spellCheck, proofread, readability, registryDrift, vocabFromToolset, verbVariety, phraseReuse } from "./prose.mjs";
 import { valeLint, valeEnabled } from "./vale.mjs";
 import { textlintEnabled, textlintLint } from "./textlint.mjs";
 import { auditVerb, extractVerb, scanVerb, conceptDriftVerb, registry } from "./verbs.mjs";
@@ -272,10 +273,24 @@ try {
     }).status;
   };
   const token = { $type: "name", $value: "String Audit" };
-  const nested = { site: { title: token } };
+  const empty = { site: { $description: "a group with no tokens" } };
   assert.equal(gate({ title: token }, "--strict"), 0, "a flat catalog passes --strict");
-  assert.equal(gate(nested), 0, "without --strict the gate only reports");
-  assert.equal(gate(nested, "--strict"), 1, "a nested catalog yields no symbols and fails --strict");
+  assert.equal(gate(empty), 0, "without --strict the gate only reports");
+  assert.equal(gate(empty, "--strict"), 1, "a catalog with no symbols fails --strict");
+
+  // a token in a group is copy like any other: it is audited, under a dotted name
+  const ungrounded = { $type: "claim", $value: "The agent holds nothing." };
+  assert.equal(gate({ title: token, thesis: ungrounded }, "--strict"), 1, "an ungrounded claim fails --strict");
+  assert.equal(gate({ title: token, site: { page: { thesis: ungrounded } } }, "--strict"), 1, "an ungrounded claim in a group fails --strict");
+  const path = join(gateDir, "groups.json");
+  writeFileSync(path, JSON.stringify({ title: token, site: { $description: "a group", page: { button: { $value: "Go" } }, lead: { value: "Hi" } } }));
+  assert.deepEqual(loadCatalog(path), {
+    title: { type: "name", value: "String Audit" },
+    "site.page.button": { type: "cta", value: "Go" },
+    "site.lead": { type: "body", value: "Hi" },
+  }, "groups flatten to dotted symbols");
+  writeFileSync(path, JSON.stringify({ "site.lead": token, site: { lead: token } }));
+  assert.throws(() => loadCatalog(path), /site\.lead/, "two tokens with one name are refused, not merged");
 } finally {
   rmSync(gateDir, { recursive: true, force: true });
 }
