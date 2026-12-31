@@ -13,7 +13,8 @@
 //   ATTESTED  path to attested-claims JSON (array of { symbol, check })
 //
 // Flags:
-//   --strict  exit 1 when any non-attested error-level finding exists
+//   --strict  exit 1 when any non-attested error-level finding exists, or when the
+//             catalog yields no symbols (nothing was checked)
 //
 // Attested-claims format:
 //   [{ "symbol": "brand.claim.foo", "check": "overclaim" }]
@@ -134,6 +135,11 @@ if (corpus.length) {
 const attestedNote = attestedRaw.length ? ` · ${attestedRaw.length} attested (demoted to suggestion)` : "";
 console.log(`\n  ${totalErrors} error(s)${attestedNote}`);
 console.log(`  tiers: ✗ error · ⚠ warn · · suggestion\n`);
+
+if (strict && symCount === 0) {
+  console.error(`  ✗ gate failed — no symbols in ${catalogPath}; symbols must be top-level keys with a "value" or "$value"\n`);
+  process.exit(1);
+}
 
 if (strict && totalErrors > 0) {
   console.error(`  ✗ gate failed — ${totalErrors} error(s) under --strict\n`);

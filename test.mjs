@@ -1,6 +1,7 @@
 // Deterministic tests — no network, no key. Verifies the Anthropic path's request
 // shape + response parsing (the live call itself is a keyed run, not tested here).
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -258,5 +259,27 @@ assert.ok(cd.coverage >= 0 && cd.coverage <= 100, "coverage is a percent of cano
 assert.equal(cd.messages.length, cd.canon, "one entry per canon message");
 assert.ok(cd.messages.every((m) => typeof m.represented === "boolean" && typeof m.score === "number"), "each canon message reports a best match + represented flag");
 assert.ok(/token overlap|embeddings/.test(cd.mode), "reports the active match tier (graceful fallback)");
+
+// audit-gate: a catalog that yields no symbols checked nothing, so --strict must not pass it
+const gateDir = mkdtempSync(join(tmpdir(), "audit-gate-"));
+try {
+  const gate = (/** @type {object} */ catalog, /** @type {string[]} */ ...flags) => {
+    const path = join(gateDir, "catalog.json");
+    writeFileSync(path, JSON.stringify(catalog));
+    return spawnSync(process.execPath, ["audit-gate.mjs", ...flags], {
+      encoding: "utf8",
+      env: { ...process.env, CATALOG: path, GROUNDING: "", ATTESTED: "" },
+    }).status;
+  };
+  const token = { $type: "name", $value: "String Audit" };
+  const nested = { site: { title: token } };
+  assert.equal(gate({ title: token }, "--strict"), 0, "a flat catalog passes --strict");
+  assert.equal(gate(nested), 0, "without --strict the gate only reports");
+  assert.equal(gate(nested, "--strict"), 1, "a nested catalog yields no symbols and fails --strict");
+} finally {
+  rmSync(gateDir, { recursive: true, force: true });
+}
+
+console.log("✓ audit gate verified — --strict fails on a catalog with no symbols");
 
 console.log("✓ verbspec surfaces verified — audit/extract/scan/concept-drift VerbSpecs → CLI + MCP + structured output + shared Zod type contracts");
