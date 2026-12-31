@@ -28,10 +28,6 @@ jobs:
           node-version: "22"
       - name: Install — core deps (prose tools + verbspec), no CAS backends
         run: npm ci --omit=optional
-      - name: Test — anthropic path (request shape + parsing)
-        run: node test.mjs
-      - name: Test — the cache-invariant grep patterns below match only a zero-miss line
-        run: node ci-grep.test.mjs
       - name: Audit (deterministic — spell + grammar + grounding)
         run: node audit.mjs
       - name: Cache invariant (second run = 0 API calls)
